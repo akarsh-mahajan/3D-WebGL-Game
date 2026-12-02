@@ -1,59 +1,183 @@
-<html>
-	<head>
-		<script type="text/javascript" src="libs/TweenMax.min.js"></script>
-		<script type="text/javascript" src="libs/three.min.js"></script>
-		<script type="text/javascript" src="game.js"></script>
-		<title>Plane Run </title>
-		<!-- <link href='https://fonts.googleapis.com/css?family=Playfair+Display:400,700,700italic' rel='stylesheet' type='text/css'> -->
-		<link rel="stylesheet" type="text/css" href="game.css" />
-	</head>
-	<body>
-		<!-- <iframe src = "sounds/Strategy.mp3"  type="audio/mp3" allow="autoplay" id="audio" style="display: none"> </iframe> -->
-		<audio autoplay loop id = "backAudio" src="sounds/background.mp3"  type="audio/mp3"></audio>
-		<div class="mainClass" id="mainClass">
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+	<title>The Plane Run</title>
+	<link rel="stylesheet" type="text/css" href="game.css" />
+	<script type="text/javascript" src="libs/three.min.js"></script>
+	<script type="text/javascript" src="planeModel.js"></script>
+	<script type="text/javascript" src="game.js"></script>
+	<script type="text/javascript" src="dogfight.js"></script>
+</head>
+<body>
+	<audio id="backAudio" loop preload="auto" src="sounds/background.mp3"></audio>
 
-			<!-- This part will contain the level and score -->
-			<div class = "rightSideParamters"><!-- This part will contain the stage and points -->
-				<div class="parameterDisplay" id="level">
-					<div class="parameterHeading">Stage</div>
-					<div class="displayStageAndBullets" id="currStage">1</div>
-					<svg class="stageBulletContainer" id="stageContainer" viewbox="0 0 200 200">
-						<circle id="stageContainerBgr" r="80" cx="100" cy="100" fill="none" stroke="#e6ac55" stroke-width="24px" />
-						<circle id="stageContainerStroke" r="80" cx="100" cy="100" fill="none" stroke="#2b0261" stroke-width="14px" stroke-dasharray="502" />
-					</svg>
-				</div>
-				<div class="parameterDisplay" id="dist">
-					<div class="parameterHeading">Points</div>
-					<div class="displayPoints" id="distValue">000</div>
-				</div>
+	<!-- 3D canvas goes here -->
+	<div id="mainScene" class="mainScene"></div>
+
+	<!-- screen effects -->
+	<div class="vignette"></div>
+	<div id="damageFlash" class="damageFlash"></div>
+	<div id="popups"></div>
+	<div id="crosshair" class="crosshair hidden"></div>
+
+	<!-- HUD: health, ammo, score, stage -->
+	<div id="hud" class="hud hidden">
+		<div class="hudLeft">
+			<div class="panel">
+				<div class="lbl">Health</div>
+				<div class="bar"><i id="healthFill"></i></div>
 			</div>
-
-			<!-- This part will contain the health bar and number of bullets -->
-			<div class = "leftSideParameters"><!-- This part will contain the health meter and number of bullets -->
-				<div class="parameterDisplay" id="health">
-					<div class="parameterHeading">Health</div>
-					<div class="healthMeter" id="healthMeter">
-						<div class="healthMeterFill" id="healthMeterFill"></div>
-					</div>
-				</div>
-				<div class="parameterDisplay" id="bullets">
-					<div class="parameterHeading">bullets</div>
-					<div class="displayStageAndBullets" id="bulletCount">2</div>
-					<svg class="stageBulletContainer" id="bulletContainer" viewbox="0 0 200 200">
-						<circle id="bulletContainerBgr" r="80" cx="100" cy="100" fill="none" stroke="#7d4d05" stroke-width="24px" />
-					</svg>
-				</div>
+			<div class="panel" id="ammoPanel">
+				<div class="lbl">Ammo</div>
+				<div class="ammo" id="ammoPips"></div>
 			</div>
-
-	        <div class="gameNameHeading">  <!-- This part will contain game name -->
-				<top>The    </top>Plane Run
-				<bottom>How far can you go ??</bottom>
-			</div>
-
-			<div class="mainScene" id="mainScene"></div>
-			<div class="clickToReplay" id="clickToReplayMsg">Click or Press any key to Replay</div>
-			<div class="clickToStart" id="clickToStartMsg">Press any key to Start!!</div>
-			<div class="howToPlay" id="howToPlayMsg">Collect the green coloured jewels to gain health!!<br><next>Stay away from the Meteors!!<br><next></next></next>Press 'X' to shoot bullets!!</next></next></div>
 		</div>
-	</body>
+		<div class="panel score">
+			<div class="lbl">Score</div>
+			<div class="scoreValue" id="scoreValue">0</div>
+			<div class="best">BEST <span id="bestValue">0</span></div>
+		</div>
+		<div class="panel stage">
+			<div class="ring">
+				<svg viewBox="0 0 46 46">
+					<circle class="ringBg" cx="23" cy="23" r="19" />
+					<circle id="stageRing" class="ringFg" cx="23" cy="23" r="19" transform="rotate(-90 23 23)" />
+				</svg>
+				<span id="stageNum">1</span>
+			</div>
+			<div>
+				<div class="lbl">Stage</div>
+				<div class="stageName" id="stageName">Morning Breeze</div>
+			</div>
+		</div>
+	</div>
+
+	<div id="combo" class="combo">COMBO x2</div>
+	<div id="banner" class="banner"><h2 id="bannerTitle">Stage 2</h2><p id="bannerSub"></p></div>
+	<div id="hints" class="hints hidden">Mouse / Arrows / WASD: steer &middot; Space / X / Click: shoot &middot; P: pause &middot; M: <span id="soundState">sound on</span> &middot; C: camera</div>
+	<button id="fireBtn" class="fireBtn">FIRE</button>
+
+	<!-- ============ DOGFIGHT: markers drawn over the 3D view ============ -->
+	<div id="dfOverlay" class="dfOverlay hidden">
+		<div id="dfCloud" class="dfCloud"></div>
+		<div id="dfTags"></div>
+		<div id="dfArrows"></div>
+		<div id="dfLead" class="dfLead"></div>
+		<div id="dfNose" class="dfNose"></div>
+		<div id="dfAim" class="dfAim"></div>
+		<div id="dfLock" class="dfLock"><i></i><i></i><i></i><i></i><span id="dfLockLbl">LOCKING</span><em id="dfLockDist"></em></div>
+		<div id="dfWarn" class="dfWarn">MISSILE INCOMING!<small><span class="noTouch">Double-tap A / D (or Q / E) to barrel roll</span><span class="touchOnly">Tap ROLL to dodge</span></small></div>
+	</div>
+
+	<!-- ============ DOGFIGHT: HUD ============ -->
+	<div id="dfHud" class="dfHud hidden">
+		<div class="hud">
+			<div class="panel">
+				<div class="lbl">Health</div>
+				<div class="bar"><i id="dfHealth"></i></div>
+			</div>
+			<div class="panel score">
+				<div class="lbl">Score</div>
+				<div class="scoreValue" id="dfScore">0</div>
+				<div class="best dfWave" id="dfWave">WAVE 1</div>
+			</div>
+			<div class="panel dfKillsPanel">
+				<div class="lbl">Kills</div>
+				<div class="dfKills" id="dfKills">0</div>
+			</div>
+		</div>
+
+		<div class="panel dfRadarWrap">
+			<canvas id="dfRadar" width="186" height="186"></canvas>
+			<div class="dfLegend"><span><i class="tu"></i>ABOVE</span><span><i class="tl"></i>LEVEL</span><span><i class="td"></i>BELOW</span></div>
+		</div>
+
+		<div class="panel dfFlight">
+			<div class="row"><span class="lbl">Altitude</span><b><span id="dfAlt">0</span><small>m</small></b></div>
+			<div class="row"><span class="lbl">Speed</span><b><span id="dfSpd">0</span><small>km/h</small></b></div>
+			<div class="row"><span class="lbl">Throttle</span><span id="dfClimb" class="climb">level</span></div>
+			<div class="thr"><i id="dfThr"></i></div>
+			<div id="dfPullUp" class="pullUp">PULL UP!</div>
+		</div>
+
+		<div class="dfWeapons">
+			<div class="wpn sel" id="dfGun">
+				<span class="key">1</span><span class="name">MACHINE GUN</span>
+				<div class="sub"><span class="noTouch">HOLD CLICK &middot; </span>OVERHEATS</div>
+				<div class="heat"><i id="dfHeat"></i></div>
+			</div>
+			<div class="wpn" id="dfMsl">
+				<span class="key">2</span><span class="name">MISSILES</span><span class="sub count" id="dfMslCount">4 / 4</span>
+				<div class="sub">LOCK ON<span class="noTouch"> &middot; RIGHT CLICK</span></div>
+				<div class="msl" id="dfMslPips"></div>
+			</div>
+		</div>
+		<div id="dfHints" class="hints">Mouse: aim &middot; W/S: speed &middot; A/D: roll (double-tap: barrel roll) &middot; Click: guns &middot; Right click / F: missile &middot; 1/2: weapon &middot; Hold C: look around &middot; P: pause</div>
+
+		<!-- phone controls -->
+		<div id="dfTouch" class="dfTouch">
+			<div id="dfStick" class="dfStick"><div id="dfKnob" class="dfKnob"></div></div>
+			<div class="dfBtns">
+				<button id="dfBtnThr" class="dfBtn small">BOOST</button>
+				<button id="dfBtnRoll" class="dfBtn small">ROLL</button>
+				<button id="dfBtnMsl" class="dfBtn">MSL</button>
+				<button id="dfBtnGun" class="dfBtn big">GUN</button>
+			</div>
+		</div>
+	</div>
+
+	<!-- start screen: pick a mode -->
+	<div id="startScreen" class="overlay">
+		<div class="card">
+			<div class="titleSmall">The</div>
+			<h1>Plane Run</h1>
+			<p class="tag">Pick your mission</p>
+			<div class="modes">
+				<div class="modeCard" id="modeRun">
+					<span class="modeKey noTouch">1</span>
+					<h3>Meteor Run</h3>
+					<p>Race over the rolling ocean. Dodge or blast meteors, grab green gems for health.</p>
+					<div class="modeCtl noTouch">Mouse / arrows: steer &middot; Click / Space: shoot &middot; C: camera</div>
+					<div class="modeBest">Best: <b id="startBest">0</b></div>
+				</div>
+				<div class="modeCard" id="modeDF">
+					<span class="modeKey noTouch">2</span>
+					<h3>Dogfight <span class="newTag">NEW</span></h3>
+					<p>Fly free in every direction. Enemy planes attack in waves &mdash; guns, homing missiles, radar.</p>
+					<div class="modeCtl noTouch">Mouse: aim &middot; Click: guns &middot; Right click: missile &middot; W/S: speed</div>
+					<div class="modeBest">Best: <b id="startBestDF">0</b></div>
+				</div>
+			</div>
+			<div class="prompt"><span class="noTouch">Click a mission, or press 1 / 2</span><span class="touchOnly">Tap a mission</span></div>
+		</div>
+	</div>
+
+	<!-- game over screen (filled in by the game) -->
+	<div id="gameOverScreen" class="overlay hidden">
+		<div class="card">
+			<h2 id="overTitle">Splashdown!</h2>
+			<div id="newBest" class="newBest hidden">NEW BEST!</div>
+			<div class="stats" id="overStats"></div>
+			<div class="btnRow">
+				<button id="btnAgain" class="btn primary">Fly again</button>
+				<button id="btnMenu" class="btn">Main menu</button>
+			</div>
+			<div class="small noTouch">Space: fly again &middot; Esc: main menu</div>
+		</div>
+	</div>
+
+	<!-- pause screen -->
+	<div id="pauseScreen" class="overlay hidden">
+		<div class="card">
+			<h2>Paused</h2>
+			<div class="btnRow">
+				<button id="btnResume" class="btn primary">Resume</button>
+				<button id="btnPauseMenu" class="btn">Main menu</button>
+			</div>
+			<div class="small noTouch">P: resume</div>
+		</div>
+	</div>
+</body>
 </html>

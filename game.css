@@ -1,238 +1,348 @@
- /*This containter contains the game's elements - plane, sky, clouds 
-id value for this is = "mainScene"
-this can be accessed in game.js using document.getElementById()*/
-.mainScene {
-	position: absolute;
+/* ============================================================
+   THE PLANE RUN - styles
+   The sky itself is a CSS gradient on <body>; game.js updates it
+   whenever the stage (time of day) changes.
+   ============================================================ */
+
+* { box-sizing: border-box; }
+
+html, body {
+	margin: 0;
+	height: 100%;
 	overflow: hidden;
-	width: 100%;
-	height: 100%;
+	font-family: 'Trebuchet MS', 'Segoe UI', Verdana, sans-serif;
+	color: #fff;
+	user-select: none;
+	-webkit-user-select: none;
+	touch-action: none;
+	background: linear-gradient(#4f9be0 0%, #86c3ee 28%, #c6e6f6 48%, #f6f1dc 62%, #a9e3d8 100%);
 }
 
-/*This container contains the style sheet for the name of the game*/
-.gameNameHeading {
-	position: absolute;
-	top: 10;
-	left: 0;
-	width: 100%;
-	text-align: center;
-	pointer-events: none;
-	color: #3e038b;
-	font-family: 'Gill Sans', 'Gill Sans MT', Calibri, 'Trebuchet MS', sans-serif;
-	font-style: normal;
-	font-size: 3em;
-	letter-spacing: -0.03em;
+.hidden { display: none !important; }
+
+/* 3D canvas container */
+.mainScene { position: absolute; inset: 0; }
+.mainScene canvas { display: block; }
+
+/* soft dark corners + red flash when hit */
+.vignette {
+	position: absolute; inset: 0; pointer-events: none;
+	background: radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(40,10,40,.35) 100%);
+}
+.damageFlash {
+	position: absolute; inset: 0; pointer-events: none; opacity: 0;
+	background: radial-gradient(ellipse at center, rgba(255,0,0,0) 35%, rgba(255,30,30,.75) 100%);
 }
 
-/*Style sheet for writing 'the'*/
-.gameNameHeading top{
-	font-style: italic;
-	color: #3a23a0;
-	display: block;
-	letter-spacing: 0px;
-	font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;	
-	font-size: 0.4em;
-	left: 0;
-	top: 0;
-	bottom: -2;
-}
-
-/*Style sheet for writing 'How far can you go??'*/
-.gameNameHeading bottom{
-	font-style: italic;
-	color: #880267;
-	display: block;
-	letter-spacing: 0px;
-	font-family: Verdana, Geneva, Tahoma, sans-serif;
-	font-size: 0.3em;
-	left: 0;
-	top: 0;
-}
-
-/*This container contains the style sheet for current level and score*/
-.rightSideParamters {
-	position: absolute;
-	right: 50;
-	top: 6vh;
-	text-align: center;
+/* ---------------- HUD ---------------- */
+.hud {
+	position: absolute; top: 20px; left: 22px; right: 22px;
+	display: flex; justify-content: space-between; align-items: flex-start;
 	pointer-events: none;
 }
+.hudLeft { display: flex; gap: 12px; }
+.panel {
+	background: rgba(30,20,60,.32);
+	backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+	border: 1px solid rgba(255,255,255,.28);
+	border-radius: 16px;
+	padding: 10px 16px;
+	box-shadow: 0 6px 20px rgba(40,10,60,.18);
+}
+.lbl { font-size: 11px; letter-spacing: .2em; opacity: .85; text-transform: uppercase; }
 
-/*This container contains the style sheet for current number of bullets and Energy left.*/
-.leftSideParameters {
-	position: absolute;
-	left: 50;
-	top: 6vh;
-	text-align: center;
-	pointer-events: none;
+.bar { width: 190px; height: 12px; border-radius: 6px; background: rgba(255,255,255,.25); margin-top: 6px; overflow: hidden; }
+.bar i {
+	display: block; height: 100%; width: 100%; border-radius: 6px;
+	background: linear-gradient(90deg, #1ce678, #9dff6a);
+	transition: width .15s linear;
+}
+.bar i.mid { background: linear-gradient(90deg, #ffb300, #ffe066); }
+.bar i.low { background: linear-gradient(90deg, #ff3b3b, #ff8a65); animation: flicker .5s infinite alternate; }
+
+.ammo { display: flex; gap: 5px; margin-top: 7px; height: 16px; }
+.ammo b { width: 7px; height: 16px; border-radius: 4px; background: #ffd54a; box-shadow: 0 0 6px #ffb300; transition: background .2s; }
+.ammo b.e { background: rgba(255,255,255,.22); box-shadow: none; }
+#ammoPanel.empty { animation: shake .3s; border-color: #ff6b6b; }
+
+.score { text-align: center; min-width: 150px; }
+.scoreValue { font-size: 44px; font-weight: 700; line-height: 1; margin-top: 2px; text-shadow: 0 2px 12px rgba(120,40,120,.5); }
+.best { font-size: 12px; opacity: .85; margin-top: 3px; letter-spacing: .05em; }
+
+.stage { display: flex; align-items: center; gap: 10px; }
+.ring { position: relative; width: 46px; height: 46px; }
+.ring svg { width: 46px; height: 46px; }
+.ring span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 20px; }
+.ringBg { fill: none; stroke: rgba(255,255,255,.25); stroke-width: 5; }
+.ringFg { fill: none; stroke: #ffd54a; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 119.4; stroke-dashoffset: 119.4; }
+.stageName { font-size: 13px; opacity: .95; white-space: nowrap; }
+
+/* aiming circle in front of the plane */
+.crosshair {
+	position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; left: 50%; top: 40%;
+	border: 2px solid rgba(255,255,255,.9); border-radius: 50%;
+	pointer-events: none; box-shadow: 0 0 8px rgba(255,255,255,.6);
+}
+.crosshair:after {
+	content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px;
+	background: #fff; border-radius: 50%;
 }
 
-/*This stye sheet is for styling all the following elements - 
-points, heath bar, stage, bullets*/
-.parameterDisplay {
-	position: relative;
-	display: inline-block;
-	padding: 0 1em;
-	vertical-align: top;
+/* combo badge */
+.combo {
+	position: absolute; left: 50%; top: 128px; transform: translateX(-50%) scale(.6);
+	font-weight: 700; font-size: 20px; letter-spacing: .15em; color: #fff;
+	background: linear-gradient(90deg, #ff5fa2, #ffb347);
+	padding: 4px 16px; border-radius: 20px; box-shadow: 0 4px 14px rgba(255,95,162,.45);
+	opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none;
+}
+.combo.show { opacity: 1; transform: translateX(-50%) scale(1); }
+.combo.bump { animation: bump .25s; }
+
+/* floating "+100" texts */
+#popups { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.pop {
+	position: absolute; transform: translate(-50%, -50%);
+	font-weight: 700; font-size: 20px; color: #fff; white-space: nowrap;
+	text-shadow: 0 2px 6px rgba(120,0,90,.7);
+	animation: popUp 1s ease-out forwards;
+}
+.pop.gem { color: #c9ffd9; font-size: 16px; }
+.pop.hurt { color: #ff6b6b; font-size: 22px; }
+.pop.bonus { color: #ffe066; font-size: 18px; }
+
+/* big "STAGE 2" banner */
+.banner {
+	position: absolute; left: 0; right: 0; top: 30%; text-align: center;
+	pointer-events: none; opacity: 0; transform: scale(.8); transition: opacity .4s, transform .4s;
+}
+.banner.show { opacity: 1; transform: scale(1); }
+.banner h2 { margin: 0; font-size: 56px; letter-spacing: .08em; text-shadow: 0 4px 20px rgba(80,20,100,.6); }
+.banner p { margin: 4px 0 0; font-size: 22px; letter-spacing: .2em; text-transform: uppercase; opacity: .95; text-shadow: 0 2px 10px rgba(80,20,100,.6); }
+
+.hints {
+	position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
+	font-size: 12px; opacity: .75; white-space: nowrap; pointer-events: none;
+	text-shadow: 0 1px 4px rgba(0,0,0,.4);
 }
 
-/*This style sheet is for creating the separator bars between
-the various score/health/bullet related elements*/
-.parameterDisplay:nth-child(2) {
-	border-right: 2px solid #881c37;
-	border-left: 2px solid #881c37;
+/* on-screen fire button (only shown on touch screens) */
+.fireBtn {
+	display: none; position: absolute; right: 24px; bottom: 28px; width: 84px; height: 84px;
+	border-radius: 50%; border: 2px solid rgba(255,255,255,.7);
+	background: radial-gradient(circle, rgba(255,120,60,.85), rgba(200,40,80,.85));
+	color: #fff; font: 700 16px 'Trebuchet MS', sans-serif; letter-spacing: .1em;
+	box-shadow: 0 6px 20px rgba(0,0,0,.25);
+}
+body.touch .fireBtn.active { display: block; }
+body.touch .hints { display: none; }
+.touchOnly { display: none; }
+body.touch .touchOnly { display: inline; }
+body.touch .noTouch { display: none; }
+
+/* ---------------- overlays (start / game over / pause) ---------------- */
+.overlay {
+	position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+	background: rgba(20,10,40,.18); cursor: pointer;
+}
+.card {
+	text-align: center; padding: 28px 40px; border-radius: 24px; max-width: 92vw;
+	background: rgba(30,20,60,.38);
+	backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+	border: 1px solid rgba(255,255,255,.3);
+	box-shadow: 0 12px 40px rgba(40,10,60,.3);
+	animation: cardIn .5s ease-out;
+}
+.titleSmall { font-style: italic; font-size: 20px; opacity: .9; }
+.card h1 {
+	margin: 0; font-size: 72px; line-height: 1; letter-spacing: -.01em;
+	background: linear-gradient(90deg, #ffe08a, #ff9ec7, #a8e6ff);
+	-webkit-background-clip: text; background-clip: text; color: transparent;
+	filter: drop-shadow(0 3px 10px rgba(80,20,100,.4));
+}
+.card h2 { margin: 0 0 10px; font-size: 44px; text-shadow: 0 3px 14px rgba(80,20,100,.5); }
+.tag { margin: 6px 0 18px; font-style: italic; opacity: .9; }
+.howTo { list-style: none; padding: 0; margin: 0 auto 20px; text-align: left; display: inline-block; font-size: 15px; line-height: 1.9; }
+.howTo b { display: inline-block; min-width: 52px; color: #ffe08a; }
+.dot { display: inline-block; width: 12px; height: 12px; margin-right: 10px; vertical-align: -1px; transform: rotate(45deg); }
+.dot.gem { background: #1ce678; box-shadow: 0 0 8px #1ce678; }
+.dot.rock { background: #8a4bc2; box-shadow: 0 0 8px #ff8a3c; border-radius: 3px; }
+.prompt { font-size: 18px; font-weight: 700; letter-spacing: .05em; animation: pulse 1.4s infinite; }
+.bestLine { margin-top: 12px; font-size: 13px; opacity: .85; }
+.stats { display: flex; gap: 26px; justify-content: center; margin: 8px 0 20px; }
+.stats div { display: flex; flex-direction: column; }
+.stats b { font-size: 34px; }
+.newBest {
+	display: inline-block; margin-bottom: 10px; padding: 3px 14px; border-radius: 14px; font-weight: 700; letter-spacing: .15em;
+	background: linear-gradient(90deg, #ffd54a, #ff9e4a); color: #4a1d00;
 }
 
-/*This style sheet is for designing the text that is used in
-each score/health/bullet related element's heading*/
-.parameterHeading {
-	font-size: 16px;
-	font-weight: bold;
-	position: relative;
-	margin: 0 0 0.5em 0;
-	text-align: center;
-	letter-spacing: 4px;
-	text-transform: uppercase;
-	color: #572700;
+/* ---------------- animations ---------------- */
+@keyframes popUp { 0% { opacity: 0; margin-top: 0; transform: translate(-50%,-50%) scale(.6); } 15% { opacity: 1; transform: translate(-50%,-50%) scale(1.15); } 100% { opacity: 0; margin-top: -60px; transform: translate(-50%,-50%) scale(1); } }
+@keyframes flicker { from { opacity: 1; } to { opacity: .45; } }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+@keyframes bump { 0% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.25); } 100% { transform: translateX(-50%) scale(1); } }
+@keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+@keyframes cardIn { from { opacity: 0; transform: translateY(20px) scale(.96); } to { opacity: 1; transform: none; } }
+
+/* ---------------- small screens ---------------- */
+@media (max-width: 760px), (max-height: 500px) {
+	.hud { top: 10px; left: 10px; right: 10px; }
+	.hudLeft { flex-direction: column; gap: 6px; }
+	.panel { padding: 6px 10px; border-radius: 12px; }
+	.bar { width: 110px; }
+	.scoreValue { font-size: 28px; }
+	.score { min-width: 100px; }
+	.stage .stageName, .stage .lbl { display: none; }
+	.card { padding: 20px 22px; }
+	.card h1 { font-size: 48px; }
+	.howTo { font-size: 13px; }
+	.banner h2 { font-size: 38px; }
+	.banner p { font-size: 16px; }
+	.hints { display: none; }
+	.combo { top: 96px; font-size: 16px; }
 }
 
-/*This style sheet is for displaying the numerical text for 
-current Stage and no. of bullets left*/
-.displayStageAndBullets {
-	font-size: 26px;
-	font-family: 'Comic Sans MS';
-	font-weight: bold;
-	color: #4d0049;
+/* ============================================================
+   START SCREEN: mission picker
+   ============================================================ */
+.modes { display: flex; gap: 16px; justify-content: center; margin: 4px 0 18px; }
+.modeCard {
+	position: relative; width: 270px; text-align: left; padding: 16px 18px 14px; border-radius: 18px; cursor: pointer;
+	background: rgba(255,255,255,.1); border: 2px solid rgba(255,255,255,.25);
+	transition: transform .15s, border-color .15s, background .15s;
 }
-
-/*This style sheet is for displaying the numerical text for
-current no. of points the player has scored.*/
-.displayPoints {
-	font-size: 30px;
-	font-family: 'Comic Sans MS';
-	font-weight: bold;
-	color: #680139;
+.modeCard:hover, .modeCard.sel { border-color: #ffe08a; background: rgba(255,255,255,.18); transform: translateY(-3px); }
+.modeCard h3 { margin: 0 0 6px; font-size: 24px; }
+.modeCard p { margin: 0 0 10px; font-size: 13px; line-height: 1.45; opacity: .92; }
+.modeKey {
+	position: absolute; right: 14px; top: 14px; width: 24px; height: 24px; border-radius: 6px;
+	background: rgba(255,255,255,.22); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px;
 }
+.modeCtl { font-size: 11px; opacity: .75; margin-bottom: 8px; line-height: 1.4; }
+.modeBest { font-size: 13px; color: #ffe08a; }
+.newTag { font-size: 10px; vertical-align: 4px; padding: 2px 6px; border-radius: 6px; background: linear-gradient(90deg, #ff5fa2, #ffb347); letter-spacing: .1em; }
 
-/*This style sheet is for displaying the health meter - 
-it shows the remaining amount of health the player has*/
-.healthMeter {
-	position: relative;
-	border-radius: 3px;
-	background-color: #eeebe7;
-	margin-top: 20px;
-	color: #4d0049;
-	width: 60px;
-	height: 8px;
+.btnRow { display: flex; gap: 12px; justify-content: center; margin: 6px 0 10px; }
+.btn {
+	font: 700 16px 'Trebuchet MS', sans-serif; color: #fff; padding: 10px 22px; border-radius: 12px; cursor: pointer;
+	background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.4);
 }
+.btn:hover { background: rgba(255,255,255,.24); }
+.btn.primary { background: linear-gradient(90deg, #ff7a59, #ff5fa2); border-color: transparent; box-shadow: 0 6px 18px rgba(255,95,162,.35); }
+.small { font-size: 12px; opacity: .75; }
+.pop.kill { font-size: 26px; text-align: center; }
+.pop small { display: block; font-size: 12px; letter-spacing: .18em; color: #ffd6cc; }
 
-/*This style sheet iis for filling the health meter with
-the appropriate proportion of health left for the player*/
-.healthMeterFill {
-	position: absolute;
-	top: 0;
-	right: 0;
-	bottom: 0;
-	left: 0;
-	margin: 2px;
-	background-color: #f25346;
-	-webkit-animation-name: none;
-	animation-name: none;
-	-webkit-animation-duration: 150ms;
-	animation-duration: 150ms;
-	-webkit-animation-iteration-count: infinite;
-	animation-iteration-count: infinite;
-}
+/* ============================================================
+   DOGFIGHT
+   ============================================================ */
+body.dfPlaying { cursor: none; }
+body.dfPlaying .overlay { cursor: pointer; }
+.dfHud, .dfOverlay { position: absolute; inset: 0; pointer-events: none; }
+.dfKillsPanel { text-align: center; min-width: 90px; }
+.dfKills { font-size: 32px; font-weight: 700; line-height: 1.05; }
+.dfWave b { color: #ff8a7a; }
 
-/*This style sheet is for drawing the circular border around
-the stage number and number of bullets left*/
-.stageBulletContainer {
-	position: absolute;
-	left: 50%;
-	width: 46px;
-	margin: -37px 0 0 -23px;
-	-webkit-transform: rotate(-90deg);
-	transform: rotate(-90deg);
-}
+/* radar */
+.dfRadarWrap { position: absolute; left: 22px; bottom: 22px; padding: 12px; border-radius: 20px; }
+#dfRadar { display: block; width: 186px; height: 186px; border-radius: 50%; border: 2px solid rgba(160,255,220,.55); box-shadow: inset 0 0 20px rgba(0,0,0,.4); }
+.dfLegend { display: flex; justify-content: space-between; font-size: 9px; letter-spacing: .12em; margin-top: 8px; opacity: .85; }
+.dfLegend span { display: flex; align-items: center; gap: 4px; }
+.tu { width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 7px solid #ff4a3d; }
+.td { width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 7px solid #ff4a3d; }
+.tl { width: 7px; height: 7px; border-radius: 50%; background: #ff4a3d; }
 
-/*Style sheet for the replay message that is displayed 
-onto the screen when the player loses*/
-.clickToReplay {
-	position: absolute;
-	bottom: 52vh;
-	display: none;
-	text-indent: 0.5em;
-	letter-spacing: 0.5em;
-	color: #0a0097;
-	font-weight: bold;
-	left: 0;
-	width: 100%;
-	font-size: 1.5vw;
-	text-align: center;
-	text-transform: uppercase;
-	pointer-events: none;
-}
+/* flight info */
+.dfFlight { position: absolute; right: 22px; bottom: 22px; width: 200px; }
+.dfFlight .row { display: flex; justify-content: space-between; align-items: baseline; margin-top: 4px; }
+.dfFlight .row b { font-size: 24px; }
+.dfFlight .row b small { font-size: 11px; opacity: .8; margin-left: 3px; }
+.thr { height: 8px; border-radius: 4px; background: rgba(255,255,255,.2); margin-top: 6px; overflow: hidden; }
+.thr i { display: block; height: 100%; width: 60%; background: linear-gradient(90deg, #7ad7ff, #c7f0ff); }
+.climb { font-size: 12px; opacity: .9; }
+.climb.up { color: #9dff9d; }
+.climb.down { color: #ffd07a; }
+.pullUp { display: none; margin-top: 8px; text-align: center; font-weight: 700; letter-spacing: .2em; color: #fff; background: #ff3b3b; border-radius: 8px; padding: 3px; animation: flicker .3s infinite alternate; }
+.pullUp.show { display: block; }
 
-/*Style sheet for the click to start message when the 
-player opens the game for the first time*/
-.clickToStart {
-	position: absolute;
-	bottom: 52vh;
-	display: none;
-	text-indent: 0.5em;
-	letter-spacing: 0.5em;
-	color: #0a0097;
-	font-weight: bold;
-	left: 0;
-	width: 100%;
-	font-size: 2.5vw;
-	text-align: center;
-	pointer-events: none;
-}
+/* weapons */
+.dfWeapons { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); display: flex; gap: 12px; }
+.wpn { width: 190px; padding: 10px 14px; border-radius: 14px; background: rgba(30,20,60,.32); border: 1px solid rgba(255,255,255,.25); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); opacity: .72; transition: opacity .15s; }
+.wpn.sel { opacity: 1; border-color: #ffd54a; box-shadow: 0 0 0 2px rgba(255,213,74,.35), 0 6px 20px rgba(40,10,60,.25); }
+.wpn.empty { animation: shake .3s; border-color: #ff6b6b; }
+.wpn .key { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 5px; background: rgba(255,255,255,.2); font-size: 12px; font-weight: 700; margin-right: 8px; }
+.wpn .name { font-weight: 700; font-size: 14px; letter-spacing: .05em; }
+.wpn .sub { font-size: 10px; opacity: .75; letter-spacing: .1em; }
+.wpn .count { float: right; margin-top: 4px; opacity: 1; }
+.heat { height: 8px; border-radius: 4px; background: rgba(255,255,255,.2); margin-top: 8px; overflow: hidden; }
+.heat i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ffd54a, #ff7a3c); }
+.heat i.over { background: #ff3b3b; animation: flicker .25s infinite alternate; }
+.msl { display: flex; gap: 6px; margin-top: 7px; }
+.msl b { width: 26px; height: 9px; border-radius: 5px 2px 2px 5px; background: linear-gradient(90deg, #ff5a4a 0 25%, #f2f2f2 25%); box-shadow: 0 0 5px rgba(255,255,255,.5); }
+.msl b.e { background: rgba(255,255,255,.2); box-shadow: none; }
+#dfHints { bottom: 12px; }
 
-/*This contains the style sheet for displaying how to play
-instructions on the screen*/
-.howToPlay {
-	position: absolute;
-	margin-top: 87vh ;
-	margin-left: 55vh;
-	text-align: center;
-	font-weight: bold;
-	font-style: oblique;
-	font-size: 1.2em;
-	font-family: 'Lucida Sans', 'Lucida Sans Regular', 'Lucida Grande', 'Lucida Sans Unicode', Geneva, Verdana, sans-serif;
-	color: #0b46b3;
-	letter-spacing: 0.18em;
-	pointer-events: none;
-}
+/* aim circle, nose cross, lead diamond */
+.dfAim { position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; border: 2px solid rgba(255,255,255,.95); border-radius: 50%; box-shadow: 0 0 10px rgba(255,255,255,.5); }
+.dfAim:before, .dfAim:after { content: ''; position: absolute; background: #fff; }
+.dfAim:before { left: 50%; top: -9px; width: 2px; height: 7px; margin-left: -1px; }
+.dfAim:after { top: 50%; left: -9px; height: 2px; width: 7px; margin-top: -1px; }
+.dfNose { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; }
+.dfNose:before, .dfNose:after { content: ''; position: absolute; background: rgba(255,255,255,.9); box-shadow: 0 0 4px rgba(0,0,0,.4); }
+.dfNose:before { left: 8px; top: 0; width: 2px; height: 18px; }
+.dfNose:after { top: 8px; left: 0; height: 2px; width: 18px; }
+.dfNose.hit:before, .dfNose.hit:after { background: #ffd54a; }
+.dfLead { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 2px solid #ffd54a; transform: rotate(45deg); box-shadow: 0 0 6px rgba(255,213,74,.6); }
 
-/*Style sheet for displaying how to play instructions
-on the screen*/
-.howToPlay next{
-	color: #ff0a0a;
-	white-space: nowrap;
-	text-align: center;
-}
+/* lock-on brackets */
+.dfLock { position: absolute; width: 100px; height: 80px; transform: translate(-50%, -50%); transition: width .08s, height .08s; }
+.dfLock i { position: absolute; width: 14px; height: 14px; border: 3px solid #ffd54a; }
+.dfLock.locked i { border-color: #ff4a3d; filter: drop-shadow(0 0 4px rgba(255,60,40,.8)); }
+.dfLock i:nth-child(1) { left: 0; top: 0; border-right: 0; border-bottom: 0; }
+.dfLock i:nth-child(2) { right: 0; top: 0; border-left: 0; border-bottom: 0; }
+.dfLock i:nth-child(3) { left: 0; bottom: 0; border-right: 0; border-top: 0; }
+.dfLock i:nth-child(4) { right: 0; bottom: 0; border-left: 0; border-top: 0; }
+.dfLock span { position: absolute; left: 50%; top: -22px; transform: translateX(-50%); font-size: 11px; font-weight: 700; letter-spacing: .2em; color: #3a2a00; background: #ffd54a; padding: 1px 7px; border-radius: 4px; white-space: nowrap; }
+.dfLock.locked span { background: #ff4a3d; color: #fff; }
+.dfLock em { position: absolute; left: 50%; bottom: -20px; transform: translateX(-50%); font-style: normal; font-size: 11px; color: #ffe0d8; white-space: nowrap; text-shadow: 0 1px 3px rgba(0,0,0,.5); }
 
-/*Style sheet for displaying how to play instructions
-on the screen- Press X to fire*/
-.howToPlay next next {
-	color: #019c35;
-	text-align: center;
-}
+/* enemy labels + off-screen arrows */
+.dfTag { position: absolute; transform: translate(-50%, -100%); text-align: center; font-size: 10px; font-weight: 700; letter-spacing: .12em; color: #ffe2dc; text-shadow: 0 1px 4px rgba(0,0,0,.7); white-space: nowrap; }
+.dfTag.ace { color: #ffd27a; }
+.dfTag .ehp { width: 44px; height: 4px; border-radius: 2px; background: rgba(0,0,0,.4); overflow: hidden; margin: 2px auto 0; }
+.dfTag .ehp i { display: block; height: 100%; background: #ff5a4a; }
+.dfArrow { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.dfArrow b { width: 0; height: 0; border-top: 10px solid transparent; border-bottom: 10px solid transparent; border-left: 18px solid #ff4a3d; filter: drop-shadow(0 0 6px rgba(255,60,40,.9)); }
+.dfArrow.ace b { border-left-color: #ffb020; }
+.dfArrow span { font-size: 10px; font-weight: 700; color: #ffd0c8; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
 
-/*Outermost class containing all the elements*/
-.mainClass {
-	position: absolute;
-	width: 100%;
-	height: 100%;
-	background: -webkit-linear-gradient(rgb(14, 112, 96), rgb(3, 62, 99));
-	background: linear-gradient(rgb(134, 180, 159), rgb(192, 115, 43));
-}
+/* missile warning + cloud white-out */
+.dfWarn { display: none; position: absolute; left: 50%; top: 140px; transform: translateX(-50%); text-align: center; padding: 6px 18px; border-radius: 12px; background: rgba(255,40,40,.85); font-weight: 700; letter-spacing: .15em; font-size: 18px; animation: flicker .25s infinite alternate; box-shadow: 0 0 24px rgba(255,40,40,.6); }
+.dfWarn small { display: block; font-size: 11px; letter-spacing: .08em; opacity: .95; }
+.dfWarn.show { display: block; }
+.dfCloud { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(255,255,255,.85), rgba(255,255,255,1)); opacity: 0; }
 
-/*This keyframe animation effect is used for creating
-a flickering effect when health is low on health bar*/
-@keyframes flickering {
-	0% { opacity: 1; }
-	50% { opacity: 0; }
-	100% { opacity: 1; }
+/* phone controls */
+.dfTouch { display: none; }
+body.touch .dfTouch { display: block; }
+.dfStick { position: absolute; left: 30px; bottom: 30px; width: 130px; height: 130px; border-radius: 50%; background: rgba(255,255,255,.14); border: 2px solid rgba(255,255,255,.45); pointer-events: auto; }
+.dfKnob { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px; border-radius: 50%; background: rgba(255,255,255,.65); box-shadow: 0 4px 12px rgba(0,0,0,.25); }
+.dfBtns { position: absolute; right: 22px; bottom: 26px; display: flex; align-items: flex-end; gap: 10px; pointer-events: auto; }
+.dfBtn { width: 70px; height: 70px; border-radius: 50%; border: 2px solid rgba(255,255,255,.7); color: #fff; font: 700 14px 'Trebuchet MS', sans-serif; letter-spacing: .08em; background: rgba(40,30,80,.55); }
+.dfBtn.big { width: 92px; height: 92px; background: radial-gradient(circle, rgba(255,120,60,.9), rgba(200,40,80,.9)); }
+.dfBtn.small { width: 56px; height: 56px; font-size: 11px; }
+body.touch .dfRadarWrap { left: 10px; top: 108px; bottom: auto; padding: 6px; }
+body.touch #dfRadar { width: 120px; height: 120px; }
+body.touch .dfLegend, body.touch .dfFlight, body.touch #dfHints { display: none; }
+body.touch .dfWeapons { bottom: auto; top: 96px; transform: translateX(-50%) scale(.75); }
+
+@media (max-width: 760px), (max-height: 500px) {
+	.modes { flex-direction: column; gap: 8px; }
+	.modeCard { width: 300px; padding: 10px 14px; }
+	.modeCard p { display: none; }
+	.modeCard h3 { font-size: 20px; margin: 0; }
+	.dfKills { font-size: 22px; }
+	.dfWeapons { display: none; }
+	.btn { padding: 8px 16px; font-size: 14px; }
 }
